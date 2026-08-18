@@ -1,0 +1,115 @@
+================================================================================
+  HƯỚNG DẪN CHI TIẾT KHỞI CHẠY VÀ SỬ DỤNG WEB LOCAL CHATBOT ẨM THỰC (FASTAPI - PORT 8004)
+================================================================================
+
+Dự án: Web Local Chatbot Bếp Trưởng Ẩm Thực Thông Minh (Self-Learning RAG)
+Kiến trúc: Modular Architecture (FastAPI + Ollama qwen3:8b/qwen2.5:7b + ChromaDB + SQLite)
+Cổng chạy Web (Port): 8004
+
+--------------------------------------------------------------------------------
+1. CẤU TRÚC DỰ ÁN MODULE HÓA (PROJECT STRUCTURE)
+--------------------------------------------------------------------------------
+D:\Du_Lieu_Hoc\RAG_FOOD\
+│
+├── main.py                     # FastAPI Backend Server & SSE Streaming API (Port 8004)
+│
+├── service/                    # Thư mục chứa các module nghiệp vụ lõi
+│   ├── database.py             # Module quản lý SQLite (conversations & sessions)
+│   ├── rag_engine.py           # Module Self-Learning RAG, ChromaDB, DDGS & Background Learner
+│   ├── chef_prompt.py          # Module System Prompt Bếp Trưởng 5 Phần & Ollama Connector
+│   └── database/               # Thư mục lưu trữ database SQLite
+│       └── chat_history.db     # (Tự động sinh) Cơ sở dữ liệu SQLite lưu lịch sử chat
+│
+├── templates/
+│   └── index.html              # Giao diện Web Bếp Trưởng AI Hiện Đại
+├── static/
+│   ├── style.css               # Design System: Dark/Warm Theme, Glassmorphism, Micro-animations
+│   └── app.js                  # Frontend Controller: SSE Streaming, Session, Stop Generating
+│
+├── requirements.txt            # Danh sách thư viện Python
+├── step.txt                    # Hướng dẫn chạy từng bước qua Terminal (File này)
+├── README.md                   # Tài liệu chi tiết dự án
+├── .gitignore                  # Cấu hình bỏ qua DB & Cache khi đẩy lên GitHub
+│
+└── kaggle/working/chroma_cooking_db/  # Vector Store ChromaDB 2.15 triệu món ăn tải từ Kaggle
+
+--------------------------------------------------------------------------------
+2. CÁCH SỬ DỤNG DỮ LIỆU CHROMADB TỪ KAGGLE TRỰC TIẾP
+--------------------------------------------------------------------------------
+- Hệ thống được cấu hình để KẾT NỐI TRỰC TIẾP vào thư mục:
+  `d:\Du_Lieu_Hoc\RAG_FOOD\kaggle\working\chroma_cooking_db`
+- BẠN KHÔNG CẦN COPY file ra ngoài thư mục gốc (tránh tốn gấp đôi dung lượng ổ đĩa).
+- Bạn có thể xóa hoàn toàn thư mục `chroma_cooking_db` ở ngoài nếu có để giải phóng dung lượng máy.
+
+
+--------------------------------------------------------------------------------
+3. HƯỚNG DẪN KHỞI CHẠY TỪ TERMINAL (COMMAND PROMPT / POWERSHELL)
+--------------------------------------------------------------------------------
+
+BƯỚC 1: Mở Terminal (PowerShell hoặc CMD) và di chuyển vào thư mục dự án:
+    cd /d d:\Du_Lieu_Hoc\RAG_FOOD
+
+BƯỚC 2: Cài đặt các thư viện cần thiết:
+    pip install -r requirements.txt
+
+BƯỚC 3: Đảm bảo mô hình Ollama đang hoạt động:
+    - Mở ứng dụng Ollama hoặc kiểm tra bằng lệnh:
+      ollama list
+    - Nếu chưa có mô hình, tải về bằng lệnh:
+      ollama pull qwen3:8b
+      (hoặc `ollama pull qwen2.5:7b`)
+
+BƯỚC 4: Khởi chạy Web Server FastAPI trên cổng 8004:
+    CÁCH 1 (Dùng Python trực tiếp):
+      python main.py
+    
+    CÁCH 2 (Dùng Uvicorn):
+      uvicorn main:app --host 127.0.0.1 --port 8004 --reload
+
+BƯỚC 5: Truy cập Web App:
+    - Mở trình duyệt và truy cập vào đường dẫn:
+      http://localhost:8004
+
+--------------------------------------------------------------------------------
+4. CÁC TÍNH NĂNG CHÍNH CỦA ỨNG DỤNG
+--------------------------------------------------------------------------------
+1. GIAO DIỆN CHATBOT BẾP TRƯỞNG CHUYÊN NGHIỆP:
+   - Sidebar bên trái: Tạo đoạn chat mới, chuyển đổi phiên, đổi tên phiên (✏️), xóa phiên (🗑️),
+     bộ lọc phong cách ẩm thực (3 chế độ), chọn mô hình Ollama, theo dõi số lượng món trong ChromaDB.
+   - Main Chat: Hiển thị avatar User và Bếp Trưởng, render Markdown định dạng 5 phần rõ ràng,
+     hiển thị Badge RAG (`⚡ ChromaDB`, `🌐 DuckDuckGo`, `💬 Tư vấn`).
+   - Nút "⏹️ Dừng tạo câu trả lời": Hiển thị tức thì khi AI đang streaming để người dùng có thể
+     ngắt phản hồi ngay lập tức.
+   - Fixed Footer: Thanh nhập liệu ghim cố định ở đáy.
+
+2. CƠ CHẾ SELF-LEARNING RAG & RETRIEVAL:
+   - Lượt đầu chỉ nhập nguyên liệu: Bot chủ động hỏi người dùng chọn phong cách Món Việt hay Món Khác.
+   - Ngưỡng Distance Score 0.45:
+     + `distance_score <= 0.45`: RAG HIT (Lấy công thức từ ChromaDB).
+     + `distance_score > 0.45`: RAG MISS (Tự động cào công thức từ DuckDuckGo Search và khởi chạy
+       Background Thread để nạp món mới vào ChromaDB tự động).
+
+3. SYSTEM PROMPT BẾP TRƯỞNG 5 PHẦN BẮT BUỘC:
+   - AI luôn trả lời chuẩn 5 phần:
+     1. XÁC NHẬN NGUYÊN LIỆU
+     2. ĐỊNH LƯỢNG CHI TIẾT (1-2 người ăn)
+     3. HƯỚNG DẪN SƠ CHẾ
+     4. CÁC BƯỚC NẤU & CÁCH NÊM NẾM (Step-by-step)
+     5. MẸO BẾP CHUẨN VỊ
+
+4. CƠ SỞ DỮ LIỆU SQLITE (LỊCH SỬ CHAT):
+   - Lưu trữ tự động tại `./service/database/chat_history.db` hoặc `./chat_history.db` theo cấu trúc:
+     `conversations(id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, date TEXT, role TEXT, content TEXT)`.
+
+--------------------------------------------------------------------------------
+5. HƯỚNG DẪN ĐẨY MÃ NGUỒN LÊN GITHUB (GIT PUSH)
+--------------------------------------------------------------------------------
+File `.gitignore` đã loại trừ toàn bộ dữ liệu nặng (`*.db`, `chroma_cooking_db/`, `kaggle/`, `venv/`).
+
+Các lệnh Git để đẩy mã nguồn lên GitHub:
+    git init
+    git add main.py service/ templates/ static/ requirements.txt step.txt README.md .gitignore
+    git commit -m "feat: Modular FastAPI Culinary Chatbot with Self-Learning RAG on port 8004"
+    git branch -M main
+    git remote add origin <URL_REPO_GITHUB_CỦA_BẠN>
+    git push -u origin main

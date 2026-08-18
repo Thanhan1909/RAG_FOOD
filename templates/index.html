@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bếp Trưởng AI - Trợ Lý Ẩm Thực Thông Minh (Self-Learning RAG)</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Marked.js for Markdown rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app-layout">
+        
+        <!-- SIDEBAR (BÊN TRÁI) -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="brand">
+                    <div class="brand-icon">👨‍🍳</div>
+                    <div class="brand-info">
+                        <h2>Bếp Trưởng AI</h2>
+                        <span class="brand-tag">MasterChef RAG</span>
+                    </div>
+                </div>
+                <button class="btn-new-chat" id="btn-new-chat" title="Tạo đoạn chat mới">
+                    <i class="fa-solid fa-plus"></i> Tạo đoạn chat mới
+                </button>
+            </div>
+
+            <div class="sidebar-body">
+                <!-- Bộ lọc phong cách ẩm thực -->
+                <div class="sidebar-section">
+                    <div class="section-label">
+                        <i class="fa-solid fa-filter"></i> Phong Cách Ẩm Thực
+                    </div>
+                    <select id="cuisine-filter" class="custom-select">
+                        <option value="Tự động nhận diện">🌐 Tự động nhận diện</option>
+                        <option value="Chỉ Món Việt Nam 🇻🇳">🇻🇳 Chỉ Món Việt Nam</option>
+                        <option value="Chỉ Món Khác/Quốc Tế 🌐">🌍 Chỉ Món Khác / Quốc Tế</option>
+                    </select>
+                </div>
+
+                <!-- Mô hình Ollama LLM (Ẩn khỏi giao diện) -->
+                <input type="hidden" id="model-select" value="qwen3:8b">
+
+                <!-- Danh sách phiên trò chuyện -->
+                <div class="sidebar-section sessions-container">
+                    <div class="section-label">
+                        <i class="fa-regular fa-comments"></i> Lịch Sử Trò Chuyện
+                    </div>
+                    <div class="sessions-list" id="sessions-list">
+                        <!-- Danh sách phiên sẽ được nạp động từ SQLite -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer Sidebar: Thống kê ChromaDB -->
+            <div class="sidebar-footer">
+                <div class="db-stat-card">
+                    <div class="db-stat-header">
+                        <span><i class="fa-solid fa-database"></i> KHO TRI THỨC CHROMADB</span>
+                        <span class="db-badge-online">Đang chạy</span>
+                    </div>
+                    <div class="db-stat-details">
+                        <div class="stat-item">
+                            <span>Số món đã học:</span>
+                            <strong id="chroma-doc-count">-- món</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </aside>
+
+        <!-- MAIN CHAT AREA (Ở GIỮA) -->
+        <main class="main-area">
+            
+            <!-- Top Navbar -->
+            <header class="main-header">
+                <div class="header-left">
+                    <button class="btn-sidebar-toggle" id="sidebar-toggle">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <div class="header-titles">
+                        <h1 id="active-session-title">Đoạn chat mới</h1>
+                        <span class="active-badge" id="active-cuisine-badge">🇻🇳 Phong cách: Tự động nhận diện</span>
+                    </div>
+                </div>
+                <div class="header-right">
+                    <div class="rag-status-indicator" id="rag-indicator">
+                        <span class="pulse-dot"></span>
+                        <span id="rag-indicator-text">Self-Learning RAG Active</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Chat Message Feed -->
+            <div class="chat-feed" id="chat-feed">
+                <!-- Welcome Screen khi chưa có tin nhắn -->
+                <div class="welcome-container" id="welcome-screen">
+                    <div class="welcome-avatar">👨‍🍳</div>
+                    <h2>Chào mừng bạn đến với Bếp Trưởng AI!</h2>
+                    <p>Hãy liệt kê nguyên liệu bạn đang có trong tủ lạnh hoặc yêu cầu một món ăn bất kỳ. Tôi sẽ tư vấn công thức nấu nướng chuẩn vị 5 phần chi tiết nhất!</p>
+                    
+                    <div class="quick-prompts-grid">
+                        <div class="quick-prompt-card" onclick="sendQuickPrompt('Tủ lạnh tôi có 300g thịt gà và nấm hương')">
+                            <span class="prompt-icon">🍗</span>
+                            <div class="prompt-content">
+                                <strong>Thịt gà & Nấm hương</strong>
+                                <p>Gợi ý món xào sả ớt hoặc hầm nấm...</p>
+                            </div>
+                        </div>
+                        <div class="quick-prompt-card" onclick="sendQuickPrompt('Hướng dẫn cách nấu Phở Bò Hà Nội chuẩn vị truyền thống')">
+                            <span class="prompt-icon">🍜</span>
+                            <div class="prompt-content">
+                                <strong>Phở Bò Hà Nội</strong>
+                                <p>Bí quyết ninh nước dùng trong & thơm...</p>
+                            </div>
+                        </div>
+                        <div class="quick-prompt-card" onclick="sendQuickPrompt('Tôi muốn nấu Mì Ý sốt bò băm Spaghetti Bolognese cho 2 người')">
+                            <span class="prompt-icon">🍝</span>
+                            <div class="prompt-content">
+                                <strong>Mì Ý Spaghetti</strong>
+                                <p>Sốt bò băm cà chua đậm đà chuẩn Âu...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Nút cuộn nhanh xuống đáy khi đang lướt lên -->
+            <button class="btn-scroll-bottom" id="btn-scroll-bottom" style="display: none;" title="Xuống tin nhắn mới nhất">
+                <i class="fa-solid fa-arrow-down"></i> Tin nhắn mới
+            </button>
+
+            <!-- FOOTER CỐ ĐỊNH: NÚT DỪNG & CHAT INPUT -->
+            <footer class="main-footer">
+                <!-- Nút Dừng Tạo Câu Trả Lời (Stop Generating) -->
+                <div class="stop-generating-container" id="stop-generating-container" style="display: none;">
+                    <button class="btn-stop-generating" id="btn-stop-generating">
+                        <i class="fa-solid fa-square"></i> Dừng tạo câu trả lời
+                    </button>
+                </div>
+
+
+                <!-- Input Box -->
+                <div class="chat-input-wrapper">
+                    <textarea 
+                        id="chat-input" 
+                        class="chat-input" 
+                        placeholder="Nhập nguyên liệu có sẵn (ví dụ: thịt bò, nấm, sả) hoặc món ăn bạn muốn nấu..." 
+                        rows="1"
+                    ></textarea>
+                    <button class="btn-send" id="btn-send" title="Gửi tin nhắn">
+                        <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </div>
+                <div class="footer-caption">
+                    Bếp Trưởng AI kết nối trực tiếp với Ollama cục bộ & ChromaDB Vector Store. Tự học món mới qua DuckDuckGo Search.
+                </div>
+            </footer>
+
+        </main>
+    </div>
+
+    <!-- Rename Modal Dialog -->
+    <div class="modal-overlay" id="rename-modal" style="display: none;">
+        <div class="modal-card">
+            <h3><i class="fa-solid fa-pen-to-square"></i> Đổi tên đoạn chat</h3>
+            <input type="text" id="rename-input" class="modal-input" placeholder="Nhập tên mới cho đoạn chat...">
+            <div class="modal-actions">
+                <button class="btn-modal-cancel" id="btn-modal-cancel">Hủy</button>
+                <button class="btn-modal-save" id="btn-modal-save">Lưu thay đổi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom App JS -->
+    <script src="/static/app.js"></script>
+</body>
+</html>
